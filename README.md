@@ -60,8 +60,6 @@ Number Plate/
 ├── 2103099-uhd_3840_2160_30fps.mp4        # Sample input video
 └── requirements.txt              # Python dependencies
 
-```
----
 
 ## 🚀 Quick start
 
