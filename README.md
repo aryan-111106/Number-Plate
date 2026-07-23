@@ -49,7 +49,7 @@ Number Plate/
 ├── static/                       # Plate/vehicle crop captures served to the UI
 ├── uploads/                      # Uploaded videos (created on demand)
 ├── outputs/                      # Annotated output videos
-├── v1/                           # Iteration 1: dataset prep + SORT visualizer
+├── v1/                           # Iteration 1: dataset prep + SORT visualizer 
 ├── v2/                           # Iteration 2: predict + train scripts
 ├── v3/                           # Iteration 3: FastAPI + WebSocket prototype
 ├── watch_list.json               # Persisted watch list
