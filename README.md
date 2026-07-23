@@ -39,26 +39,26 @@ when any plate on the **watch list** is matched (bounding box turns red).
 ## 🗂️ Project structure
 
 Number Plate/
-├── dashboard.py                  # Web dashboard (Flask app + reader/processor threads)
-├── plate_system.py               # Full CLI pipeline: track -> detect plate -> OCR -> DB
-├── predict.py                    # Simpler CLI pipeline (no DB)
-├── database.py                   # SQLite helpers (init, upsert, query)
-├── sort.py / sort_copy.py        # SORT tracker
-├── main1.py                      # Train a fresh YOLOv8 plate model
-├── templates/dashboard.html      # Dashboard frontend
-├── static/                       # Plate/vehicle crop captures served to the UI
-├── uploads/                      # Uploaded videos (created on demand)
-├── outputs/                      # Annotated output videos
-├── v1/                           # Iteration 1: dataset prep + SORT visualizer 
-├── v2/                           # Iteration 2: predict + train scripts
-├── v3/                           # Iteration 3: FastAPI + WebSocket prototype
-├── watch_list.json               # Persisted watch list
-├── plate_data.db                 # SQLite database (auto-created)
-├── yolov8n.pt                    # COCO vehicle model
-├── runs/detect/train-5/weights/best.pt   # Trained plate model
-├── License Plate Recognition.v4-...yolov8/  # Training dataset
-├── 2103099-uhd_3840_2160_30fps.mp4        # Sample input video
-└── requirements.txt              # Python dependencies
+├── dashboard.py            # Web dashboard (Flask app + reader/processor threads)
+├── plate_system.py         # Full CLI pipeline: track -> detect plate -> OCR -> DB
+├── predict.py              # Simpler CLI pipeline (no DB)
+├── database.py             # SQLite helpers (init, upsert, query)
+├── sort.py / sort_copy.py  # SORT tracker
+├── main1.py                # Train a fresh YOLOv8 plate model
+├── templates/dashboard.html # Dashboard frontend
+├── static/                 # Plate/vehicle crop captures served to the UI
+├── uploads/                # Uploaded videos (created on demand)
+├── outputs/                # Annotated output videos
+├── v1/                     # Iteration 1: dataset prep + SORT visualizer
+├── v2/                     # Iteration 2: predict + train scripts
+├── v3/                     # Iteration 3: FastAPI + WebSocket prototype
+├── watch_list.json         # Persisted watch list
+├── plate_data.db           # SQLite database (auto-created)
+├── yolov8n.pt              # COCO vehicle model
+├── runs/detect/train-5/weights/best.pt         # Trained plate model
+├── License Plate Recognition.v4-...yolov8/     # Training dataset
+├── 2103099-uhd_3840_2160_30fps.mp4             # Sample input video
+└── requirements.txt                            # Python dependencies
 
 
 ## 🚀 Quick start
