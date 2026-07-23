@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Vehicle Intelligence Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Orbitron:wght@500;600;700&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+
+        .brand {
+            font-family: 'Orbitron', sans-serif;
+        }
+
+        .gradient-text {
+            background: linear-gradient(135deg, #22d3ee 0%, #818cf8 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .glass {
+            background: rgba(15, 23, 42, 0.7);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .preview-canvas {
+            background: #020617;
+            background-image: radial-gradient(#1e293b 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+
+        .plate-card {
+            transition: transform .2s, box-shadow .2s;
+        }
+
+        .plate-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 0 20px rgba(34, 211, 238, 0.15);
+        }
+
+        .alert-pulse {
+            animation: alertPulse 1.5s infinite;
+        }
+
+        @keyframes alertPulse {
+            0% {
+                box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.5);
+            }
+
+            70% {
+                box-shadow: 0 0 0 12px rgba(239, 68, 68, 0);
+            }
+
+            100% {
+                box-shadow: 0 0 0 0 rgba(239, 68, 68, 0);
+            }
+        }
+
+        .toast {
+            transform: translateX(120%);
+            transition: transform .4s cubic-bezier(.22, 1, .36, 1);
+        }
+
+        .toast.show {
+            transform: translateX(0);
+        }
+    </style>
+</head>
+
+<body class="bg-slate-950 text-slate-200 antialiased min-h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="fixed top-0 left-0 right-0 z-50 glass border-b border-white/5">
+        <div class="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
+            <div class="brand text-xl font-bold text-white flex items-center gap-3">
+                <i class="fa-solid fa-car-burst text-cyan-400"></i>
+                <span>AI Vehicle<span class="text-cyan-400">Intelligence</span></span>
+            </div>
+            <div class="flex items-center gap-4 text-sm">
+                <div id="conn-status" class="flex items-center gap-2 text-slate-400">
+                    <span class="w-2 h-2 rounded-full bg-slate-500"></span>
+                    <span>Disconnected</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-1 pt-24 pb-8 px-4 max-w-7xl mx-auto w-full grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+        <!-- Left column: preview + upload -->
+        <section class="lg:col-span-2 space-y-6">
+            <!-- Upload / controls -->
+            <div class="glass rounded-2xl p-6">
+                <h2 class="text-lg font-semibold mb-4 flex items-center gap-2">
+                    <i class="fa-solid fa-upload text-cyan-400"></i> Upload Video Stream
+                </h2>
+                <div class="flex flex-col sm:flex-row gap-4 items-start">
+                    <label class="flex-1 w-full cursor-pointer group">
+                        <div
+                            class="border-2 border-dashed border-slate-600 group-hover:border-cyan-400 rounded-xl p-6 text-center transition-colors">
+                            <i
+                                class="fa-solid fa-cloud-arrow-up text-3xl text-slate-400 group-hover:text-cyan-400 mb-2"></i>
+                            <p class="text-sm text-slate-300">Click to upload a video file</p>
+                            <p class="text-xs text-slate-500 mt-1" id="filename">No file selected</p>
+                        </div>
+                        <input type="file" id="video-input" accept="video/*" class="hidden">
+                    </label>
+                    <div class="flex flex-col gap-3 w-full sm:w-auto">
+                        <button id="start-btn" disabled
+                            class="px-6 py-3 rounded-lg bg-cyan-500 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-cyan-400 text-slate-950 font-bold transition-colors">
+                            <i class="fa-solid fa-play mr-2"></i> Start Detection
+                        </button>
+                        <button id="stop-btn" disabled
+                            class="px-6 py-3 rounded-lg bg-red-500/80 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-red-500 text-white font-bold transition-colors">
+                            <i class="fa-solid fa-stop mr-2"></i> Stop
+                        </button>
+                    </div>
+                </div>
+                <div id="progress-area" class="mt-4 hidden">
+                    <div class="flex justify-between text-xs text-slate-400 mb-1">
+                        <span id="progress-text">Processing...</span>
+                        <span id="fps-text">0 FPS</span>
+                    </div>
+                    <div class="h-2 bg-slate-800 rounded-full overflow-hidden">
+                        <div id="progress-bar"
+                            class="h-full bg-gradient-to-r from-cyan-500 to-violet-500 w-0 transition-all"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Preview -->
+            <div class="glass rounded-2xl p-1 overflow-hidden">
+                <div class="flex items-center justify-between px-5 py-3 border-b border-white/5">
+                    <h2 class="font-semibold flex items-center gap-2"><i class="fa-solid fa-video text-cyan-400"></i>
+                        Live Preview</h2>
+                    <span id="frame-counter" class="text-xs text-slate-400 font-mono">Frame: 0</span>
+                </div>
+                <div class="relative aspect-video preview-canvas flex items-center justify-center">
+                    <img id="preview-img" src="" alt="Detection preview"
+                        class="max-w-full max-h-full object-contain hidden">
+                    <div id="preview-placeholder" class="text-center text-slate-500">
+                        <i class="fa-solid fa-tv text-4xl mb-2"></i>
+                        <p>Upload a video and start detection</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Right column: watchlist + stats + plates -->
+        <section class="space-y-6">
+            <!-- Stats -->
+            <div class="grid grid-cols-2 gap-4">
+                <div class="glass rounded-xl p-4 text-center">
+                    <div id="stat-plates" class="text-2xl font-bold text-cyan-400">0</div>
+                    <div class="text-xs text-slate-400">Plates Detected</div>
+                </div>
+                <div class="glass rounded-xl p-4 text-center">
+                    <div id="stat-alerts" class="text-2xl font-bold text-red-400">0</div>
+                    <div class="text-xs text-slate-400">Watchlist Alerts</div>
+                </div>
+            </div>
+
+            <!-- Watchlist -->
+            <div class="glass rounded-2xl p-5">
+                <h2 class="text-lg font-semibold mb-4 flex items-center gap-2">
+                    <i class="fa-solid fa-shield-halved text-violet-400"></i> Watchlist
+                </h2>
+                <div class="flex gap-2 mb-4">
+                    <input type="text" id="watchlist-input" placeholder="Enter plate number"
+                        class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-cyan-400 uppercase">
+                    <button id="add-watchlist-btn"
+                        class="px-4 py-2 bg-violet-500 hover:bg-violet-400 text-white rounded-lg text-sm font-semibold">
+                        <i class="fa-solid fa-plus"></i>
+                    </button>
+                </div>
+                <ul id="watchlist-items" class="space-y-2 max-h-48 overflow-y-auto pr-1">
+                    <li class="text-sm text-slate-500 italic">No plates in watchlist</li>
+                </ul>
+            </div>
+
+            <!-- Recent plates -->
+            <div class="glass rounded-2xl p-5">
+                <h2 class="text-lg font-semibold mb-4 flex items-center gap-2">
+                    <i class="fa-solid fa-id-card text-emerald-400"></i> Detected Plates
+                </h2>
+                <div id="plates-grid" class="grid grid-cols-2 gap-3 max-h-[500px] overflow-y-auto pr-1">
+                    <p class="text-sm text-slate-500 col-span-2 italic">No plates detected yet</p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Toast container -->
+    <div id="toast-container" class="fixed top-20 right-4 z-50 flex flex-col gap-3"></div>
+
+    <script>
+        // If the dashboard is opened directly from disk, warn the user.
+        if (window.location.protocol === 'file:') {
+            alert('Please open this dashboard through the FastAPI server at http://localhost:8000, not as a local file.');
+        }
+
+        const API_URL = window.location.origin;
+        const WS_URL = window.location.origin.replace(/^http/, 'ws') + '/ws/' + Math.random().toString(36).slice(2, 10);
+
+        const els = {
+            videoInput: document.getElementById('video-input'),
+            filename: document.getElementById('filename'),
+            startBtn: document.getElementById('start-btn'),
+            stopBtn: document.getElementById('stop-btn'),
+            previewImg: document.getElementById('preview-img'),
+            previewPlaceholder: document.getElementById('preview-placeholder'),
+            progressArea: document.getElementById('progress-area'),
+            progressBar: document.getElementById('progress-bar'),
+            progressText: document.getElementById('progress-text'),
+            fpsText: document.getElementById('fps-text'),
+            frameCounter: document.getElementById('frame-counter'),
+            statPlates: document.getElementById('stat-plates'),
+            statAlerts: document.getElementById('stat-alerts'),
+            platesGrid: document.getElementById('plates-grid'),
+            watchlistInput: document.getElementById('watchlist-input'),
+            addWatchlistBtn: document.getElementById('add-watchlist-btn'),
+            watchlistItems: document.getElementById('watchlist-items'),
+            connStatus: document.getElementById('conn-status'),
+            toastContainer: document.getElementById('toast-container'),
+        };
+
+        let ws = null;
+        let currentVideoId = null;
+        let currentFile = null;
+        let processing = false;
+        let plateCount = 0;
+        let alertCount = 0;
+        let frameTimes = [];
+        let totalFrames = 0;
+
+        // WebSocket
+        function connectWebSocket() {
+            ws = new WebSocket(WS_URL);
+            ws.onopen = () => {
+                setConnStatus(true);
+                loadWatchlist();
+            };
+            ws.onclose = () => {
+                setConnStatus(false);
+                setTimeout(connectWebSocket, 2000);
+            };
+            ws.onmessage = (event) => {
+                const msg = JSON.parse(event.data);
+                handleMessage(msg);
+            };
+        }
+
+        function setConnStatus(connected) {
+            els.connStatus.innerHTML = connected
+                ? '<span class="w-2 h-2 rounded-full bg-emerald-400 pulse-ring"></span><span class="text-emerald-400">Connected</span>'
+                : '<span class="w-2 h-2 rounded-full bg-slate-500"></span><span>Disconnected</span>';
+        }
+
+        function handleMessage(msg) {
+            switch (msg.type) {
+                case 'started':
+                    totalFrames = msg.total_frames || 0;
+                    els.progressArea.classList.remove('hidden');
+                    els.previewPlaceholder.classList.add('hidden');
+                    els.previewImg.classList.remove('hidden');
+                    break;
+                case 'frame':
+                    els.previewImg.src = msg.image;
+                    els.frameCounter.textContent = `Frame: ${msg.frame_idx}`;
+                    updateFps();
+                    if (totalFrames > 0) {
+                        const pct = Math.min(100, (msg.frame_idx / totalFrames) * 100);
+                        els.progressBar.style.width = pct + '%';
+                        els.progressText.textContent = `Processing frame ${msg.frame_idx} / ${totalFrames}`;
+                    } else {
+                        els.progressText.textContent = `Processing frame ${msg.frame_idx}`;
+                    }
+                    break;
+                case 'plate':
+                    addPlateCard(msg);
+                    plateCount++;
+                    els.statPlates.textContent = plateCount;
+                    break;
+                case 'alert':
+                    alertCount++;
+                    els.statAlerts.textContent = alertCount;
+                    showToast('Watchlist Alert', `Plate ${msg.plate_text} detected on track ${msg.track_id}`, 'error');
+                    break;
+                case 'watchlist':
+                    renderWatchlist(msg.items);
+                    break;
+                case 'complete':
+                    processing = false;
+                    els.startBtn.disabled = false;
+                    els.stopBtn.disabled = true;
+                    els.progressText.textContent = 'Complete';
+                    showToast('Done', `Processed ${msg.frames_processed} frames`, 'success');
+                    break;
+                case 'error':
+                    processing = false;
+                    els.startBtn.disabled = false;
+                    els.stopBtn.disabled = true;
+                    showToast('Error', msg.message, 'error');
+                    break;
+            }
+        }
+
+        function updateFps() {
+            const now = performance.now();
+            frameTimes.push(now);
+            while (frameTimes.length > 0 && now - frameTimes[0] > 1000) frameTimes.shift();
+            els.fpsText.textContent = frameTimes.length + ' FPS';
+        }
+
+        // Upload
+        els.videoInput.addEventListener('change', (e) => {
+            currentFile = e.target.files[0];
+            if (currentFile) {
+                els.filename.textContent = currentFile.name;
+                els.startBtn.disabled = false;
+            }
+        });
+
+        els.startBtn.addEventListener('click', async () => {
+            if (!currentFile) return;
+            processing = true;
+            els.startBtn.disabled = true;
+            els.stopBtn.disabled = false;
+            plateCount = 0;
+            alertCount = 0;
+            els.statPlates.textContent = '0';
+            els.statAlerts.textContent = '0';
+            els.platesGrid.innerHTML = '<p class="text-sm text-slate-500 col-span-2 italic">No plates detected yet</p>';
+
+            const formData = new FormData();
+            formData.append('file', currentFile);
+
+            try {
+                const res = await fetch(`${API_URL}/upload`, { method: 'POST', body: formData });
+                let data;
+                const text = await res.text();
+                try {
+                    data = JSON.parse(text);
+                } catch (parseErr) {
+                    throw new Error(`Server returned non-JSON response (${res.status}): ${text}`);
+                }
+                if (!res.ok) {
+                    throw new Error(data.detail || data.message || `Upload failed with status ${res.status}`);
+                }
+                currentVideoId = data.video_id;
+                const ext = currentFile.name.match(/\.[^.]+$/)?.[0] || '.mp4';
+                ws.send(JSON.stringify({ action: 'process', video_id: currentVideoId, ext }));
+            } catch (err) {
+                showToast('Upload failed', err.message, 'error');
+                processing = false;
+                els.startBtn.disabled = false;
+                els.stopBtn.disabled = true;
+            }
+        });
+
+        els.stopBtn.addEventListener('click', () => {
+            if (ws) ws.close();
+            processing = false;
+            els.startBtn.disabled = false;
+            els.stopBtn.disabled = true;
+            els.progressText.textContent = 'Stopped';
+        });
+
+        // Watchlist
+        async function loadWatchlist() {
+            try {
+                const res = await fetch(`${API_URL}/watchlist`);
+                const text = await res.text();
+                let items;
+                try { items = JSON.parse(text); } catch { throw new Error(text); }
+                renderWatchlist(items.map(i => i.plate_text));
+            } catch (e) {
+                console.error(e);
+                showToast('Watchlist load failed', e.message, 'error');
+            }
+        }
+
+        function renderWatchlist(items) {
+            els.watchlistItems.innerHTML = '';
+            if (!items || items.length === 0) {
+                els.watchlistItems.innerHTML = '<li class="text-sm text-slate-500 italic">No plates in watchlist</li>';
+                return;
+            }
+            items.forEach(text => {
+                const li = document.createElement('li');
+                li.className = 'flex items-center justify-between bg-slate-900/60 rounded-lg px-3 py-2 border border-white/5';
+                li.innerHTML = `
+          <span class="font-mono text-sm text-cyan-300">${escapeHtml(text)}</span>
+          <button class="text-slate-400 hover:text-red-400" onclick="removeWatchlist('${escapeHtml(text)}')">
+            <i class="fa-solid fa-trash"></i>
+          </button>
+        `;
+                els.watchlistItems.appendChild(li);
+            });
+        }
+
+        els.addWatchlistBtn.addEventListener('click', async () => {
+            const text = els.watchlistInput.value.trim();
+            if (!text) return;
+            try {
+                const res = await fetch(`${API_URL}/watchlist/${encodeURIComponent(text)}`, { method: 'POST' });
+                const body = await res.text();
+                if (!res.ok) throw new Error(body || `Status ${res.status}`);
+                els.watchlistInput.value = '';
+                loadWatchlist();
+                if (ws) ws.send(JSON.stringify({ action: 'refresh_watchlist' }));
+            } catch (e) {
+                console.error(e);
+                showToast('Add watchlist failed', e.message, 'error');
+            }
+        });
+
+        window.removeWatchlist = async (text) => {
+            try {
+                await fetch(`${API_URL}/watchlist/${encodeURIComponent(text)}`, { method: 'DELETE' });
+                loadWatchlist();
+                if (ws) ws.send(JSON.stringify({ action: 'refresh_watchlist' }));
+            } catch (e) { console.error(e); }
+        };
+
+        // Plates gallery
+        function addPlateCard(plate) {
+            const empty = els.platesGrid.querySelector('.italic');
+            if (empty) empty.remove();
+
+            const card = document.createElement('div');
+            card.className = `plate-card rounded-xl overflow-hidden border ${plate.alert ? 'border-red-500/50 alert-pulse' : 'border-white/5'} bg-slate-900/60`;
+            card.innerHTML = `
+        <div class="aspect-video bg-black flex items-center justify-center">
+          <img src="${plate.image}" class="max-w-full max-h-full object-contain" alt="Plate ${escapeHtml(plate.plate_text)}">
+        </div>
+        <div class="p-3">
+          <div class="flex items-center justify-between">
+            <span class="font-mono font-bold text-lg ${plate.alert ? 'text-red-400' : 'text-cyan-300'}">${escapeHtml(plate.plate_text)}</span>
+            ${plate.alert ? '<i class="fa-solid fa-triangle-exclamation text-red-400"></i>' : ''}
+          </div>
+          <div class="text-xs text-slate-500 mt-1">Frame ${plate.frame_idx} · Track ${plate.track_id}</div>
+        </div>
+      `;
+            els.platesGrid.prepend(card);
+        }
+
+        // Toast notifications
+        function showToast(title, message, type = 'info') {
+            const toast = document.createElement('div');
+            const colors = type === 'error' ? 'bg-red-500/90 border-red-400' : type === 'success' ? 'bg-emerald-500/90 border-emerald-400' : 'bg-cyan-500/90 border-cyan-400';
+            toast.className = `toast ${colors} text-white px-4 py-3 rounded-xl border shadow-lg min-w-[280px] backdrop-blur`;
+            toast.innerHTML = `
+        <div class="font-bold text-sm">${escapeHtml(title)}</div>
+        <div class="text-xs mt-1 opacity-90">${escapeHtml(message)}</div>
+      `;
+            els.toastContainer.appendChild(toast);
+            requestAnimationFrame(() => toast.classList.add('show'));
+            setTimeout(() => {
+                toast.classList.remove('show');
+                setTimeout(() => toast.remove(), 400);
+            }, 5000);
+        }
+
+        function escapeHtml(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        connectWebSocket();
+    </script>
+</body>
+
+</html>

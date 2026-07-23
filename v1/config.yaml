@@ -1,0 +1,7 @@
+path: D:\Programs\Python\Computer Vision\License Plate Recognition.v4-resized640_aug3x-accurate.yolov8
+train: D:\Programs\Python\Computer Vision\License Plate Recognition.v4-resized640_aug3x-accurate.yolov8\train\images
+val: D:\Programs\Python\Computer Vision\License Plate Recognition.v4-resized640_aug3x-accurate.yolov8\valid\images
+
+#classes
+names:
+  0: License_Plate

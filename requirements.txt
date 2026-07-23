@@ -1,0 +1,7 @@
+flask>=3.0
+numpy>=1.24
+opencv-python-headless>=4.8
+torch>=2.0
+ultralytics>=8.0
+fast-plate-ocr>=1.1
+easyocr>=1.7

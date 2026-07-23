@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Number Plate Recognition Dashboard</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#0f0f13;color:#e0e0e0;height:100vh;overflow:hidden}
+
+/* ---- Header ---- */
+.header{background:#1a1a24;padding:10px 20px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #2a2a3a;flex-wrap:wrap;gap:8px}
+.header h1{font-size:17px;font-weight:600;color:#fff;white-space:nowrap}
+.header h1 span{color:#facc15}
+.status-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.status-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
+.status-dot.off{background:#ef4444}
+.status-dot.on{background:#22c55e;animation:pulse 1.5s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+#statusLabel{font-size:13px;white-space:nowrap}
+.upload-form{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.upload-form input[type=file]{font-size:12px;color:#ccc;max-width:180px}
+.upload-form input[type=file]::file-selector-button{padding:4px 10px;border-radius:5px;border:1px solid #444;background:#252533;color:#e0e0e0;font-size:12px;cursor:pointer}
+.upload-form input[type=file]::file-selector-button:hover{background:#333}
+.btn{padding:5px 14px;border-radius:5px;border:none;font-size:12px;cursor:pointer;font-weight:600}
+.btn-upload{background:#3b82f6;color:#fff}
+.btn-upload:hover{background:#2563eb}
+.btn-upload:disabled{background:#555;cursor:not-allowed}
+#uploadStatus{font-size:12px;color:#aaa}
+
+/* ---- Layout ---- */
+.dashboard{display:grid;grid-template-columns:1fr 380px;height:calc(100vh - 52px);gap:0}
+
+/* ---- Video panel ---- */
+.video-panel{position:relative;background:#000;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.video-panel img{width:100%;height:100%;object-fit:contain}
+.video-panel .placeholder{color:#555;font-size:16px;text-align:center;padding:20px}
+.video-panel .placeholder .icon{font-size:40px;margin-bottom:8px}
+
+/* ---- Sidebar ---- */
+.sidebar{display:flex;flex-direction:column;border-left:1px solid #2a2a3a;background:#14141e;overflow:hidden}
+.panel{padding:12px 14px;border-bottom:1px solid #2a2a3a;min-height:0}
+.panel:last-child{border-bottom:none;flex:1;display:flex;flex-direction:column}
+.panel-header{font-size:12px;font-weight:600;color:#888;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;display:flex;align-items:center;gap:6px}
+.panel-header .badge{background:#2a2a3a;color:#aaa;padding:1px 7px;border-radius:10px;font-size:10px;font-weight:600}
+
+/* ---- Status bar ---- */
+.status-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:12px}
+.stat-item{padding:6px 8px;background:#1e1e2a;border-radius:6px;display:flex;justify-content:space-between}
+.stat-item .label{color:#888}
+.stat-item .value{color:#fff;font-weight:600;font-variant-numeric:tabular-nums}
+
+/* ---- Plates list ---- */
+.plates-list{display:flex;flex-direction:column;gap:5px;overflow-y:auto;max-height:200px}
+.plate-item{display:flex;align-items:center;gap:8px;background:#1e1e2a;padding:7px 9px;border-radius:7px;border-left:3px solid #22c55e}
+.plate-item.watched{border-left-color:#ef4444}
+.plate-thumb{width:72px;height:28px;border-radius:4px;background:#333;flex-shrink:0;overflow:hidden}
+.plate-thumb img{width:100%;height:100%;object-fit:contain}
+.plate-id{font-size:10px;color:#666;background:#1a1a24;padding:1px 6px;border-radius:4px;font-weight:600;margin-right:4px;white-space:nowrap}
+.plate-text{font-size:13px;font-weight:700;font-family:'Courier New',monospace;letter-spacing:.5px;color:#fff;flex-shrink:0}
+.plate-conf{font-size:10px;color:#888;margin-left:auto;white-space:nowrap}
+.plate-badge{font-size:9px;padding:1px 7px;border-radius:9px;font-weight:600}
+.plate-badge.watch{background:#ef4444;color:#fff}
+.plate-badge.normal{background:#22c55e;color:#fff}
+
+/* ---- Toast container ---- */
+.toast-container{position:fixed;top:60px;right:20px;z-index:9999;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.toast{display:flex;align-items:center;gap:10px;background:#1a1a24;border:1px solid #ef4444;border-left:4px solid #ef4444;border-radius:8px;padding:10px 14px;min-width:260px;box-shadow:0 4px 20px rgba(0,0,0,0.5);animation:toastIn .35s ease;pointer-events:auto}
+.toast-removing{animation:toastOut .3s ease forwards}
+@keyframes toastIn{from{opacity:0;transform:translateX(60px)}to{opacity:1;transform:translateX(0)}}
+@keyframes toastOut{from{opacity:1;transform:translateX(0)}to{opacity:0;transform:translateX(60px)}}
+.toast-icon{font-size:18px;line-height:1;flex-shrink:0}
+.toast-body{flex:1;min-width:0}
+.toast-plate{font-weight:700;font-family:'Courier New',monospace;font-size:14px;color:#fff}
+.toast-time{font-size:10px;color:#888;margin-top:1px}
+.toast-close{cursor:pointer;color:#666;font-size:16px;line-height:1;padding:0 2px;pointer-events:auto}
+.toast-close:hover{color:#ef4444}
+
+/* ---- Watch list ---- */
+.watch-input{display:flex;gap:5px;margin-bottom:8px}
+.watch-input input{flex:1;padding:6px 9px;border-radius:5px;border:1px solid #333;background:#1e1e2a;color:#e0e0e0;font-size:12px;font-family:'Courier New',monospace;text-transform:uppercase}
+.watch-input input::placeholder{text-transform:none;font-family:inherit;color:#666}
+.watch-input button{padding:6px 12px;border-radius:5px;border:none;background:#3b82f6;color:#fff;font-size:12px;cursor:pointer;font-weight:600}
+.watch-input button:hover{background:#2563eb}
+.watch-items{display:flex;flex-wrap:wrap;gap:5px;overflow-y:auto;max-height:110px}
+.watch-tag{display:inline-flex;align-items:center;gap:5px;background:#2a2a3a;padding:3px 9px;border-radius:14px;font-size:12px;font-family:'Courier New',monospace}
+.watch-tag .remove{cursor:pointer;color:#888;font-size:14px;line-height:1;margin-left:2px}
+.watch-tag .remove:hover{color:#ef4444}
+
+/* ---- Alerts ---- */
+.alert-list{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:3px}
+.alert-item{display:flex;align-items:center;gap:7px;padding:5px 7px;background:rgba(239,68,68,0.08);border-radius:5px;border-left:3px solid #ef4444;animation:fadeSlide .3s ease}
+@keyframes fadeSlide{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:translateX(0)}}
+.alert-icon{color:#ef4444;font-size:14px}
+.alert-plate{font-weight:700;font-family:'Courier New',monospace;color:#fff;font-size:12px}
+.alert-time{font-size:10px;color:#888;margin-left:auto;white-space:nowrap}
+
+/* ---- Empty state ---- */
+.empty-state{color:#555;font-size:12px;text-align:center;padding:14px}
+
+/* ---- In-sidebar alert bar ---- */
+#sidebarAlert{display:none;padding:6px 10px;background:rgba(239,68,68,0.15);border-left:3px solid #ef4444;border-radius:5px;font-size:12px;font-weight:600;margin-bottom:6px;animation:fadeSlide .3s ease}
+
+/* ---- Scrollbar ---- */
+::-webkit-scrollbar{width:5px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:#333;border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:#555}
+
+/* ---- Responsive ---- */
+@media(max-width:860px){
+.dashboard{grid-template-columns:1fr;grid-template-rows:auto 1fr;height:auto}
+.sidebar{border-left:none;border-top:1px solid #2a2a3a}
+.header{flex-direction:column;align-items:stretch}
+.upload-form{width:100%}
+.upload-form input[type=file]{flex:1;max-width:none}
+}
+</style>
+</head>
+<body>
+
+<!-- ==================== HEADER ==================== -->
+<div class="header">
+  <h1>Plate<span>Watch</span></h1>
+  <div class="status-row">
+    <span id="statusLabel"><span class="status-dot off"></span>IDLE</span>
+    <form id="uploadForm" class="upload-form">
+      <input type="file" id="fileInput" accept="video/*" required>
+      <button type="submit" class="btn btn-upload" id="btnUpload">Upload &amp; Process</button>
+    </form>
+    <span id="uploadStatus"></span>
+  </div>
+</div>
+
+<!-- ==================== DASHBOARD ==================== -->
+<div class="dashboard">
+
+  <!-- Video panel -->
+  <div class="video-panel">
+    <img id="videoFeed" src="" alt="Video Feed" style="display:none">
+    <div class="placeholder" id="videoPlaceholder">
+      <div class="icon">&#x1F4F9;</div>
+      <div>Upload a video to begin</div>
+    </div>
+  </div>
+
+  <!-- Sidebar -->
+  <div class="sidebar">
+
+    <!-- Status -->
+    <div class="panel">
+      <div class="panel-header">&#x1F4CA; Status</div>
+      <div class="status-grid">
+        <div class="stat-item"><span class="label">Frame</span><span class="value" id="statFrame">0</span></div>
+        <div class="stat-item"><span class="label">Total</span><span class="value" id="statTotal">0</span></div>
+        <div class="stat-item"><span class="label">Tracks</span><span class="value" id="statTracks">0</span></div>
+        <div class="stat-item"><span class="label">State</span><span class="value" id="statState">IDLE</span></div>
+      </div>
+    </div>
+
+    <!-- Detected plates -->
+    <div class="panel">
+      <div class="panel-header">&#x1F4CB; Detected Plates <span class="badge" id="plateCount">0</span></div>
+      <div class="plates-list" id="platesList">
+        <div class="empty-state">No plates detected yet</div>
+      </div>
+    </div>
+
+    <!-- Watch list -->
+    <div class="panel">
+      <div class="panel-header">&#x1F441; Watch List <span class="badge" id="watchCount">0</span></div>
+      <div class="watch-input">
+        <input type="text" id="watchInput" placeholder="e.g. ABC1234" maxlength="15">
+        <button id="btnAddWatch">+ Add</button>
+      </div>
+      <div class="watch-items" id="watchItems">
+        <div class="empty-state">No watched plates</div>
+      </div>
+    </div>
+
+    <!-- Alerts -->
+    <div class="panel">
+      <div class="panel-header">&#x1F514; Alerts</div>
+      <div id="sidebarAlert">&#x26A0;&#xFE0F; WATCHED: <span id="sidebarAlertText"></span></div>
+      <div class="alert-list" id="alertList">
+        <div class="empty-state">No alerts yet</div>
+      </div>
+    </div>
+
+  </div><!-- /sidebar -->
+</div><!-- /dashboard -->
+
+<!-- Toast container -->
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- ==================== JAVASCRIPT ==================== -->
+<script>
+(function(){
+  // ----------------------------------------------------------------
+  // DOM refs
+  // ----------------------------------------------------------------
+  const videoFeed       = document.getElementById('videoFeed');
+  const videoPlaceholder= document.getElementById('videoPlaceholder');
+  const uploadForm      = document.getElementById('uploadForm');
+  const fileInput       = document.getElementById('fileInput');
+  const btnUpload       = document.getElementById('btnUpload');
+  const uploadStatus    = document.getElementById('uploadStatus');
+  const statusLabel     = document.getElementById('statusLabel');
+  const statFrame       = document.getElementById('statFrame');
+  const statTotal       = document.getElementById('statTotal');
+  const statTracks      = document.getElementById('statTracks');
+  const statState       = document.getElementById('statState');
+  const platesList      = document.getElementById('platesList');
+  const plateCount      = document.getElementById('plateCount');
+  const watchItems      = document.getElementById('watchItems');
+  const watchCount      = document.getElementById('watchCount');
+  const watchInput      = document.getElementById('watchInput');
+  const btnAddWatch     = document.getElementById('btnAddWatch');
+  const alertList       = document.getElementById('alertList');
+  const sidebarAlert    = document.getElementById('sidebarAlert');
+  const sidebarAlertText= document.getElementById('sidebarAlertText');
+
+  let isRunning   = false;
+  let notifTimer  = null;
+  let alertHistory= [];
+
+  // ----------------------------------------------------------------
+  // Helpers
+  // ----------------------------------------------------------------
+  function setStatus(text, active){
+    const dot = active ? '<span class="status-dot on"></span>' : '<span class="status-dot off"></span>';
+    statusLabel.innerHTML = dot + text;
+    isRunning = active;
+  }
+
+  function showVideo(){
+    videoFeed.style.display = 'block';
+    videoPlaceholder.style.display = 'none';
+    // Set / refresh MJPEG source
+    videoFeed.src = '/video_feed?_=' + Date.now();
+  }
+
+  function hideVideo(){
+    videoFeed.src = '';
+    videoFeed.style.display = 'none';
+    videoPlaceholder.style.display = 'block';
+  }
+
+  function showNotification(text){
+    sidebarAlertText.textContent = text;
+    sidebarAlert.style.display = 'block';
+    if (notifTimer) clearTimeout(notifTimer);
+    notifTimer = setTimeout(function(){
+      sidebarAlert.style.display = 'none';
+      notifTimer = null;
+    }, 4000);
+    showToast(text);
+  }
+
+  function showToast(plateText){
+    var container = document.getElementById('toastContainer');
+    var toast = document.createElement('div');
+    toast.className = 'toast';
+    var timeStr = new Date().toLocaleTimeString();
+    toast.innerHTML =
+      '<span class="toast-icon">\u26A0\uFE0F</span>' +
+      '<div class="toast-body">' +
+        '<div class="toast-plate">' + escHtml(plateText) + '</div>' +
+        '<div class="toast-time">' + timeStr + '</div>' +
+      '</div>' +
+      '<span class="toast-close" onclick="dismissToast(this)">\u2715</span>';
+    container.appendChild(toast);
+    setTimeout(function(){ dismissToast(toast.querySelector('.toast-close')); }, 5000);
+  }
+
+  function dismissToast(el){
+    var toast = el ? el.closest('.toast') : null;
+    if (!toast) return;
+    toast.classList.add('toast-removing');
+    setTimeout(function(){ if (toast.parentNode) toast.parentNode.removeChild(toast); }, 300);
+  }
+
+  // ----------------------------------------------------------------
+  // Upload
+  // ----------------------------------------------------------------
+  uploadForm.addEventListener('submit', async function(e){
+    e.preventDefault();
+    if (!fileInput.files.length) return;
+    const file = fileInput.files[0];
+    btnUpload.disabled = true;
+    btnUpload.textContent = 'Uploading...';
+    uploadStatus.textContent = 'Uploading ' + file.name + ' ...';
+
+    const fd = new FormData();
+    fd.append('file', file);
+
+    try {
+      const res = await fetch('/upload', { method: 'POST', body: fd });
+      const data = await res.json();
+      if (data.status === 'started') {
+        uploadStatus.textContent = 'Processing ' + file.name;
+        setStatus('LIVE', true);
+        showVideo();
+      } else {
+        uploadStatus.textContent = 'Error: ' + (data.error || 'unknown');
+      }
+    } catch(err) {
+      uploadStatus.textContent = 'Upload failed: ' + err.message;
+      console.error(err);
+    } finally {
+      btnUpload.disabled = false;
+      btnUpload.textContent = 'Upload & Process';
+    }
+  });
+
+  // ----------------------------------------------------------------
+  // Status polling (every 2 s)
+  // ----------------------------------------------------------------
+  async function pollStatus(){
+    try {
+      const res = await fetch('/api/status');
+      const s = await res.json();
+      statFrame.textContent  = s.frame;
+      statTotal.textContent  = s.total;
+      statTracks.textContent = s.tracks;
+      if (s.active) {
+        statState.textContent = 'LIVE';
+        statState.style.color = '#22c55e';
+        if (!isRunning) { setStatus('LIVE', true); showVideo(); }
+      } else if (s.done) {
+        statState.textContent = 'DONE';
+        statState.style.color = '#facc15';
+        if (isRunning) { setStatus('DONE', false); }
+      } else {
+        statState.textContent = 'IDLE';
+        statState.style.color = '#888';
+        if (isRunning) { setStatus('IDLE', false); hideVideo(); }
+      }
+    } catch(_){}
+  }
+  setInterval(pollStatus, 2000);
+  pollStatus();
+
+  // ----------------------------------------------------------------
+  // Plates polling (every 2 s)
+  // ----------------------------------------------------------------
+  async function pollPlates(){
+    try {
+      const res = await fetch('/api/plates');
+      const data = await res.json();
+      renderPlates(data);
+    } catch(_){}
+  }
+  setInterval(pollPlates, 2000);
+
+  function renderPlates(plates){
+    plateCount.textContent = plates.length;
+    if (!plates.length) {
+      platesList.innerHTML = '<div class="empty-state">No plates detected yet</div>';
+      return;
+    }
+    // Build thumbnail URL   (server stores as static/captures/plates/PLATE_TEXT_TID_FRAME.jpg)
+    // We pass a dummy image that the server can serve.  The API doesn't return image paths,
+    // so we use a placeholder approach: show the plate text with a generated placeholder.
+    // For a real thumbnail, the server could expose /static/captures/plates/<filename>.
+    // Here we show a simple coloured mini-box with the first letter.
+    platesList.innerHTML = plates.map(function(p){
+      const cls = p.watched ? 'plate-item watched' : 'plate-item';
+      const badgeCls = p.watched ? 'plate-badge watch' : 'plate-badge normal';
+      const badgeTxt = p.watched ? 'WATCHED' : 'OK';
+      const thumb = p.plate_image
+        ? '<img src="' + escAttr(p.plate_image) + '" alt="' + escHtml(p.text) + '">'
+        : '<span style="display:flex;align-items:center;justify-content:center;width:100%;height:100%;color:#888;font-size:10px">?</span>';
+      return '<div class="' + cls + '">' +
+        '<div class="plate-thumb">' + thumb + '</div>' +
+        '<span class="plate-id">#' + (p.id || '?') + '</span>' +
+        '<span class="plate-text">' + escHtml(p.text) + '</span>' +
+        '<span class="plate-conf">' + (p.conf * 100).toFixed(0) + '%</span>' +
+        '<span class="' + badgeCls + '">' + badgeTxt + '</span>' +
+        '</div>';
+    }).join('');
+  }
+
+  // ----------------------------------------------------------------
+  // Watch-list CRUD
+  // ----------------------------------------------------------------
+  async function loadWatchList(){
+    try {
+      const res = await fetch('/api/watch-list');
+      const plates = await res.json();
+      renderWatchList(plates);
+    } catch(_){}
+  }
+
+  function renderWatchList(plates){
+    watchCount.textContent = plates.length;
+    if (!plates.length) {
+      watchItems.innerHTML = '<div class="empty-state">No watched plates</div>';
+      return;
+    }
+    watchItems.innerHTML = plates.map(function(p){
+      return '<span class="watch-tag">' + escHtml(p) +
+        ' <span class="remove" data-plate="' + escAttr(p) + '">\u2715</span></span>';
+    }).join('');
+
+    // Attach remove handlers
+    watchItems.querySelectorAll('.watch-tag .remove').forEach(function(el){
+      el.addEventListener('click', async function(){
+        const plate = el.dataset.plate;
+        try {
+          await fetch('/api/watch-list/' + encodeURIComponent(plate), { method: 'DELETE' });
+          loadWatchList();
+        } catch(_){}
+      });
+    });
+  }
+
+  btnAddWatch.addEventListener('click', async function(){
+    const plate = watchInput.value.trim().toUpperCase();
+    if (!plate) return;
+    try {
+      await fetch('/api/watch-list', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ plate: plate })
+      });
+      watchInput.value = '';
+      loadWatchList();
+    } catch(_){}
+  });
+
+  watchInput.addEventListener('keydown', function(e){
+    if (e.key === 'Enter') btnAddWatch.click();
+  });
+
+  loadWatchList();
+
+  // ----------------------------------------------------------------
+  // Alerts polling (every 2 s)
+  // ----------------------------------------------------------------
+  async function pollAlerts(){
+    try {
+      const res = await fetch('/api/alerts');
+      const data = await res.json();
+      if (data && data.length) {
+        // Only push new alerts (by time + plate)
+        data.forEach(function(a){
+          const key = a.plate + '|' + a.time;
+          const exists = alertHistory.some(function(ex){ return (ex.plate + '|' + ex.time) === key; });
+          if (!exists) {
+            alertHistory.push(a);
+            showNotification(a.plate);
+          }
+        });
+        renderAlerts();
+      }
+    } catch(_){}
+  }
+  setInterval(pollAlerts, 2000);
+
+  function renderAlerts(){
+    if (!alertHistory.length) {
+      alertList.innerHTML = '<div class="empty-state">No alerts yet</div>';
+      return;
+    }
+    // Show latest 50, most recent first
+    var items = alertHistory.slice(-50).reverse();
+    alertList.innerHTML = items.map(function(a){
+      return '<div class="alert-item">' +
+        '<span class="alert-icon">\u26A0\uFE0F</span>' +
+        '<span class="alert-plate">' + escHtml(a.plate) + '</span>' +
+        '<span class="alert-time">' + escHtml(a.time) + '</span>' +
+        '</div>';
+    }).join('');
+  }
+
+  // ----------------------------------------------------------------
+  // Video feed keep-alive (detect broken connection)
+  // ----------------------------------------------------------------
+  setInterval(function(){
+    if (isRunning && videoFeed.style.display !== 'none') {
+      var img = videoFeed;
+      // If the img is fully loaded and has zero natural dimensions, reconnect
+      if (img.complete && img.naturalWidth === 0) {
+        img.src = '/video_feed?_=' + Date.now();
+      }
+    }
+  }, 5000);
+
+  // ----------------------------------------------------------------
+  // Utilities
+  // ----------------------------------------------------------------
+  function escHtml(s){
+    if (typeof s !== 'string') s = String(s);
+    return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function escAttr(s){
+    if (typeof s !== 'string') s = String(s);
+    return s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+})();
+</script>
+</body>
+</html>
